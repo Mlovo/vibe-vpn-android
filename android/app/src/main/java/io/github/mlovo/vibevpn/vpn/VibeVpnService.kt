@@ -61,6 +61,9 @@ class VibeVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     private var tun: ParcelFileDescriptor? = null
     private var statusClient: BoxClient? = null
 
+    @Volatile
+    private var showSpeed = false
+
     override fun onCreate() {
         super.onCreate()
         cm = getSystemService(ConnectivityManager::class.java)
@@ -122,6 +125,7 @@ class VibeVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             return
         }
         VpnState.write(this, VpnStatus(VpnPhase.STOPPING))
+        showSpeed = false // a status tick already in flight must not re-post the notification
         statusClient?.disconnect()
         statusClient = null
         server?.let { s ->
@@ -138,15 +142,19 @@ class VibeVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         monitor.stop()
         VpnState.write(this, VpnStatus(VpnPhase.STOPPED, error))
         stopForeground(STOP_FOREGROUND_REMOVE)
+        getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
         stopSelf()
         SafeLog.i("vpn stopped")
     }
 
     private fun startStatusUpdates() {
         val nm = getSystemService(NotificationManager::class.java)
+        showSpeed = true
         val client = BoxClient(withLogs = false, onTraffic = { t ->
-            val text = getString(R.string.notification_speed, Libbox.formatBytes(t.up), Libbox.formatBytes(t.down))
-            nm.notify(NOTIFICATION_ID, buildNotification(text))
+            if (showSpeed) {
+                val text = getString(R.string.notification_speed, Libbox.formatBytes(t.up), Libbox.formatBytes(t.down))
+                nm.notify(NOTIFICATION_ID, buildNotification(text))
+            }
         })
         statusClient = client
         runCatching { client.connect() }.onFailure { SafeLog.w("status client", it) }

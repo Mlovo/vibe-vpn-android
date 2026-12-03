@@ -121,14 +121,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         while (viewModelScope.isActive) {
             val running = _state.value.status.phase == VpnPhase.CONNECTED
             if (running && client == null) {
-                val c = BoxClient(
+                lateinit var c: BoxClient
+                c = BoxClient(
                     withLogs = true,
                     // called on a Go thread: do not call back into libbox from here
                     onConnected = { up ->
-                        if (!up) {
-                            client = null
-                            _state.update { it.copy(traffic = Traffic()) }
-                        }
+                        if (!up) dropped(c)
                     },
                     onTraffic = { t -> _state.update { it.copy(traffic = t) } },
                     onLogs = { lines, reset ->
@@ -136,12 +134,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     },
                 )
                 client = c
-                runCatching { c.connect() }.onFailure { dropClient() }
+                runCatching { c.connect() }.onFailure { dropClient(); refreshStatus() }
             } else if (!running && client != null) {
                 dropClient()
             }
             delay(1_000)
         }
+    }
+
+    /** The core went away (stopped or `:vpn` died, which sends no broadcast): re-read the phase. */
+    private fun dropped(c: BoxClient) {
+        if (client !== c) return // a stale callback from an earlier client
+        client = null
+        _state.update { it.copy(traffic = Traffic()) }
+        refreshStatus()
     }
 
     private fun dropClient() {

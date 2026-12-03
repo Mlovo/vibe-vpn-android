@@ -54,9 +54,9 @@ class VpnTileService : TileService() {
         val tile = qsTile ?: return
         val phase = VpnState.read(this).phase
         tile.state = when (phase) {
-            VpnPhase.CONNECTED -> Tile.STATE_ACTIVE
+            VpnPhase.CONNECTED, VpnPhase.STARTING -> Tile.STATE_ACTIVE // clickable: tap cancels a hung start
             VpnPhase.STOPPED -> Tile.STATE_INACTIVE
-            VpnPhase.STARTING, VpnPhase.STOPPING -> Tile.STATE_UNAVAILABLE
+            VpnPhase.STOPPING -> Tile.STATE_UNAVAILABLE
         }
         tile.label = getString(R.string.app_name)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

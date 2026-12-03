@@ -8,6 +8,7 @@ import io.github.mlovo.vibevpn.core.libbox.ExchangeContext
 import io.github.mlovo.vibevpn.core.libbox.LocalDNSTransport
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * "local" DNS for the core: system resolver bound to the underlying (non-VPN) network, so
@@ -54,7 +55,11 @@ class LocalResolver(private val monitor: NetworkMonitor) : LocalDNSTransport {
                 }
             },
         )
-        done.await() // the core reads the result right after exchange() returns
+        // the core reads the result right after exchange() returns; bounded so shutdown cannot hang it
+        if (!done.await(QUERY_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+            cancel.cancel()
+            ctx.errorCode(RCODE_SERVFAIL)
+        }
     }
 
     fun close() {
@@ -63,5 +68,6 @@ class LocalResolver(private val monitor: NetworkMonitor) : LocalDNSTransport {
 
     private companion object {
         const val RCODE_SERVFAIL = 2
+        const val QUERY_TIMEOUT_SECONDS = 10L
     }
 }
