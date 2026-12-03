@@ -67,7 +67,7 @@ func (b *ConfigBuilder) SetWarpNode(wn *models.Node) {
 
 // SetPlatform switches platform-specific parts of the config. On PlatformAndroid
 // AppRule.Name is an Android package name, the TUN fd comes from VpnService (no
-// interface_name) and there is no process lookup.
+// interface_name), there is no process lookup and no clash_api.
 func (b *ConfigBuilder) SetPlatform(platform string) {
 	b.platform = platform
 }
@@ -768,6 +768,11 @@ func (b *ConfigBuilder) GenerateConfig(
 				"default_mode":        "rule",
 			},
 		},
+	}
+
+	if isAndroid {
+		// stats come from the libbox command server (unix socket), not a TCP port other apps can reach
+		delete(config, "experimental")
 	}
 
 	if len(wgEndpoints) > 0 {

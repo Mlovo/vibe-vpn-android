@@ -450,8 +450,12 @@ func TestGenerateConfigAndroid(t *testing.T) {
 		if cfg.Route.FindProcess != nil {
 			t.Errorf("%s: android route must not set find_process", mode)
 		}
-		if len(cfg.Experimental.ClashAPI.Secret) != 32 {
-			t.Errorf("%s: clash secret = %q, want 32 hex chars", mode, cfg.Experimental.ClashAPI.Secret)
+		var raw map[string]interface{}
+		if err := json.Unmarshal(cfgBytes, &raw); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := raw["experimental"]; ok {
+			t.Errorf("%s: android config must not contain experimental.clash_api", mode)
 		}
 		checkWithSingBox(t, cfgBytes)
 	}
