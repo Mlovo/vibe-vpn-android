@@ -20,8 +20,8 @@ import (
 	"vibe-go/pkg/warp"
 )
 
-// AppVersion goes into exported profiles; set with -ldflags "-X vibe-go/mobile.AppVersion=...".
-var AppVersion = "dev"
+// appVersion goes into exported profiles; set with -ldflags "-X vibe-go/mobile.appVersion=...".
+var appVersion = "dev"
 
 var (
 	mu sync.Mutex // serializes load-modify-save sequences on storage
@@ -302,7 +302,7 @@ func ExportProfile() (string, error) {
 		return "", err
 	}
 	return toJSON(models.BackupProfile{
-		Version:       AppVersion,
+		Version:       appVersion,
 		ExportedAt:    time.Now().Format(time.RFC3339),
 		Settings:      s.LoadSettings(),
 		Subscriptions: s.LoadSubscriptions(),
