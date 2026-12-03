@@ -359,3 +359,44 @@ func nonNil(nodes []models.Node) []models.Node {
 	}
 	return nodes
 }
+
+// nodeSummary is what the UI lists: no keys, UUIDs or passwords (the ID may embed server:port).
+type nodeSummary struct {
+	ID               string `json:"id"`
+	Name             string `json:"name"`
+	Protocol         string `json:"protocol"`
+	SubscriptionName string `json:"subscription_name,omitempty"`
+}
+
+// ListNodes returns {"active_id": "...", "nodes": [{id, name, protocol, subscription_name}]} JSON.
+func ListNodes() (string, error) {
+	mu.Lock()
+	defer mu.Unlock()
+	s, err := store()
+	if err != nil {
+		return "", err
+	}
+	list := []nodeSummary{}
+	for _, n := range s.LoadNodes() {
+		list = append(list, nodeSummary{ID: n.ID, Name: n.Name, Protocol: n.Protocol, SubscriptionName: n.SubscriptionName})
+	}
+	return toJSON(map[string]interface{}{"active_id": s.LoadSettings().ActiveNodeID, "nodes": list})
+}
+
+// SetActiveNode makes the stored node with this ID the one BuildConfig connects to.
+func SetActiveNode(id string) error {
+	mu.Lock()
+	defer mu.Unlock()
+	s, err := store()
+	if err != nil {
+		return err
+	}
+	for _, n := range s.LoadNodes() {
+		if n.ID == id {
+			settings := s.LoadSettings()
+			settings.ActiveNodeID = id
+			return s.SaveSettings(settings)
+		}
+	}
+	return errors.New("node not found")
+}

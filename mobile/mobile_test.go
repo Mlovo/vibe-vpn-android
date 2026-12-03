@@ -203,3 +203,33 @@ func must(s string, err error) string {
 	}
 	return s
 }
+
+func TestListAndSetActiveNode(t *testing.T) {
+	setup(t)
+	vless := decode[models.Node](t, must(ParseLink(vlessLink)))
+	trojan := decode[models.Node](t, must(ParseLink(trojanLink)))
+	out := must(ListNodes())
+	if strings.Contains(out, "secretpass") || strings.Contains(out, "00000000-0000") {
+		t.Fatalf("ListNodes leaks secrets: %s", out)
+	}
+	list := decode[struct {
+		ActiveID string `json:"active_id"`
+		Nodes    []struct {
+			ID       string `json:"id"`
+			Protocol string `json:"protocol"`
+		} `json:"nodes"`
+	}](t, out)
+	if len(list.Nodes) != 2 || list.Nodes[1].Protocol != "trojan" {
+		t.Fatalf("unexpected list %+v", list)
+	}
+	if err := SetActiveNode(trojan.ID); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(must(BuildConfig("")), `"trojan"`) {
+		t.Fatal("BuildConfig must use the active node")
+	}
+	if err := SetActiveNode("missing"); err == nil {
+		t.Fatal("expected error for unknown node")
+	}
+	_ = vless
+}
