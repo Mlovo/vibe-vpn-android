@@ -47,3 +47,5 @@ settings.json
 # Android: AAR is built by scripts/build-aar.sh (make android-aar)
 android/libs/*.aar
 android/libs/*.jar
+# Local test nodes for the Android emulator: never commit
+android/local-test-nodes.txt
