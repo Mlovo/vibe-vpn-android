@@ -3,9 +3,16 @@
 package singbox
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"syscall"
 )
+
+// NewController uses the desktop data directory %APPDATA%\VPN.
+func NewController() *Controller {
+	return NewControllerWithDir(filepath.Join(os.Getenv("APPDATA"), "VPN"))
+}
 
 const coreBinaryName = "sing-box.exe"
 

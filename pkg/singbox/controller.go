@@ -19,6 +19,7 @@ import (
 
 type Controller struct {
 	mu          sync.Mutex
+	appDir      string
 	corePath    string
 	configPath  string
 	cmd         *exec.Cmd
@@ -33,24 +34,27 @@ type Controller struct {
 	stopTraffic chan struct{}
 }
 
-func NewController() *Controller {
-	return &Controller{
-		corePath:   resolveCorePath(),
-		configPath: filepath.Join(os.Getenv("APPDATA"), "VPN", "config.json"),
+// NewControllerWithDir keeps config.json, core.log and the fallback core/ binary under dir.
+func NewControllerWithDir(dir string) *Controller {
+	c := &Controller{
+		appDir:     dir,
+		configPath: filepath.Join(dir, "config.json"),
 		httpClient: &http.Client{Timeout: 3 * time.Second},
 		status:     "Отключено",
 	}
+	c.corePath = c.resolveCorePath()
+	return c
 }
 
 // resolveCorePath is re-run in Start: NewController runs before startup() unpacks the embedded core.
-func resolveCorePath() string {
+func (c *Controller) resolveCorePath() string {
 	if exe, err := os.Executable(); err == nil {
 		candidate := filepath.Join(filepath.Dir(exe), "assets", "core", coreBinaryName)
 		if _, err := os.Stat(candidate); err == nil {
 			return candidate
 		}
 	}
-	return filepath.Join(os.Getenv("APPDATA"), "VPN", "core", coreBinaryName)
+	return filepath.Join(c.appDir, "core", coreBinaryName)
 }
 
 func (c *Controller) Start(configBytes []byte) error {
@@ -72,7 +76,7 @@ func (c *Controller) Start(configBytes []byte) error {
 	}
 
 	// Verify sing-box binary exists
-	c.corePath = resolveCorePath()
+	c.corePath = c.resolveCorePath()
 	if _, err := os.Stat(c.corePath); err != nil {
 		return fmt.Errorf("sing-box binary not found at %s", c.corePath)
 	}

@@ -18,14 +18,6 @@ type Storage struct {
 	listsPath    string
 }
 
-func NewStorage() *Storage {
-	appData := os.Getenv("APPDATA")
-	if appData == "" {
-		appData = "."
-	}
-	return NewStorageWithDir(filepath.Join(appData, "VPN"))
-}
-
 func NewStorageWithDir(dir string) *Storage {
 	_ = os.MkdirAll(dir, 0755)
 
