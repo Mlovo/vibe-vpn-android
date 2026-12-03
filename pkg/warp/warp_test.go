@@ -10,6 +10,9 @@ import (
 )
 
 func TestGenerateWarpAWGAndValidate(t *testing.T) {
+	if testing.Short() {
+		t.Skip("registers a device via the Cloudflare WARP API")
+	}
 	node, err := generateAWG()
 	if err != nil {
 		t.Fatalf("generateAWG failed: %v", err)
@@ -48,6 +51,9 @@ func TestGenerateWarpAWGAndValidate(t *testing.T) {
 }
 
 func TestGenerateWarpMasqueAndValidate(t *testing.T) {
+	if testing.Short() {
+		t.Skip("registers a device via the Cloudflare WARP API")
+	}
 	node, err := generateMasque()
 	if err != nil {
 		t.Fatalf("generateMasque failed: %v", err)

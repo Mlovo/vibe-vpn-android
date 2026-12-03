@@ -6,6 +6,9 @@ import (
 )
 
 func TestPingAll(t *testing.T) {
+	if testing.Short() {
+		t.Skip("pings a live server over the internet")
+	}
 	nodes := []models.Node{
 		{
 			ID:       "xhttp",
