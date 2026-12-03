@@ -5,8 +5,7 @@ import io.github.mlovo.vibevpn.core.libbox.Libbox
 import io.github.mlovo.vibevpn.core.libbox.SetupOptions
 import io.github.mlovo.vibevpn.core.mobile.Mobile
 import java.io.File
-import java.nio.file.FileAlreadyExistsException
-import java.nio.file.Files
+import java.io.RandomAccessFile
 import java.security.SecureRandom
 
 /** Go side initialisation; called once per process from [io.github.mlovo.vibevpn.VibeApp]. */
@@ -30,23 +29,19 @@ object Core {
     }
 
     /**
-     * Shared by the UI and `:vpn` processes, so it lives in a private file. Created with a hard
-     * link so that two processes racing on first start agree on one value.
+     * Shared by the UI and `:vpn` processes, so it lives in a private file. An exclusive file lock
+     * makes two processes racing on first start agree on one value (SELinux forbids hard links).
      */
     private fun commandSecret(dir: File): String {
         val target = File(dir, "command.secret")
-        if (!target.exists()) {
-            val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
-            val tmp = File.createTempFile("secret", ".tmp", dir)
-            try {
-                tmp.writeText(bytes.joinToString("") { "%02x".format(it) })
-                Files.createLink(target.toPath(), tmp.toPath())
-            } catch (_: FileAlreadyExistsException) {
-                // the other process won the race
-            } finally {
-                tmp.delete()
+        RandomAccessFile(File(dir, "command.secret.lock"), "rw").channel.use { ch ->
+            ch.lock().use {
+                if (target.length() == 0L) {
+                    val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
+                    target.writeText(bytes.joinToString("") { "%02x".format(it) })
+                }
+                return target.readText().trim()
             }
         }
-        return target.readText().trim()
     }
 }
