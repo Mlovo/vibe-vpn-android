@@ -13,7 +13,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 	"vibe-go/pkg/models"
 )
@@ -46,12 +45,12 @@ func NewController() *Controller {
 // resolveCorePath is re-run in Start: NewController runs before startup() unpacks the embedded core.
 func resolveCorePath() string {
 	if exe, err := os.Executable(); err == nil {
-		candidate := filepath.Join(filepath.Dir(exe), "assets", "core", "sing-box.exe")
+		candidate := filepath.Join(filepath.Dir(exe), "assets", "core", coreBinaryName)
 		if _, err := os.Stat(candidate); err == nil {
 			return candidate
 		}
 	}
-	return filepath.Join(os.Getenv("APPDATA"), "VPN", "core", "sing-box.exe")
+	return filepath.Join(os.Getenv("APPDATA"), "VPN", "core", coreBinaryName)
 }
 
 func (c *Controller) Start(configBytes []byte) error {
@@ -62,10 +61,7 @@ func (c *Controller) Start(configBytes []byte) error {
 		_ = c.stopInternal()
 	}
 
-	// Terminate any previous or orphaned sing-box instances
-	killCmd := exec.Command("taskkill", "/F", "/IM", "sing-box.exe")
-	killCmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x08000000}
-	_ = killCmd.Run()
+	killStaleCore()
 	time.Sleep(100 * time.Millisecond)
 
 	// Ensure config directory exists and write config
@@ -90,10 +86,7 @@ func (c *Controller) Start(configBytes []byte) error {
 
 	cmd := exec.Command(c.corePath, "run", "-c", c.configPath)
 	cmd.Dir = coreDir
-	cmd.SysProcAttr = &syscall.SysProcAttr{
-		CreationFlags: 0x08000000, // CREATE_NO_WINDOW
-		HideWindow:    true,
-	}
+	hideWindow(cmd)
 	if logFile != nil {
 		cmd.Stdout = logFile
 		cmd.Stderr = logFile
@@ -189,9 +182,7 @@ func (c *Controller) stopInternal() error {
 		c.logFile = nil
 	}
 
-	killCmd := exec.Command("taskkill", "/F", "/IM", "sing-box.exe")
-	killCmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x08000000}
-	_ = killCmd.Run()
+	killStaleCore()
 
 	c.isRunning = false
 	c.status = "Отключено"
