@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">VibeVPN</string>
+    <!-- From frontend/src/i18n.js where an equivalent exists -->
+    <string name="status_disconnected">Disconnected</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_connecting">Connecting…</string>
+    <string name="status_disconnecting">Disconnecting…</string>
+    <string name="active_node_label">Active Node</string>
+    <string name="no_nodes_add">No nodes (add a node)</string>
+    <string name="modal_add_node_subtitle">Paste configuration link (vless://, vmess://, ss://, trojan://, hy2://)</string>
+    <string name="btn_add">Add</string>
+    <string name="btn_paste">From clipboard</string>
+    <string name="btn_warp">Create WARP</string>
+    <string name="btn_connect">Connect</string>
+    <string name="btn_disconnect">Disconnect</string>
+    <string name="btn_logs">Logs</string>
+    <string name="btn_clear">Clear</string>
+    <string name="btn_close">Close</string>
+    <string name="modal_logs_title">Connection Logs</string>
+    <string name="logs_empty">Log is empty. Start a connection to record events.</string>
+    <string name="nav_settings">Settings</string>
+    <string name="settings_placeholder">Routing, subscriptions and split tunneling arrive in the next version.</string>
+    <string name="speed_up">↑ %1$s/s</string>
+    <string name="speed_down">↓ %1$s/s</string>
+    <string name="error_prefix">Error: %1$s</string>
+    <string name="notification_channel">VPN status</string>
+    <string name="notification_connecting">Connecting…</string>
+    <string name="notification_speed">↑ %1$s/s  ↓ %2$s/s</string>
+    <string name="vpn_permission_denied">VPN permission was not granted</string>
+    <string name="node_link_hint">vless://… / hy2://…</string>
+</resources>

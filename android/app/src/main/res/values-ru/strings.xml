@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="status_disconnected">Отключено</string>
+    <string name="status_connected">Подключено</string>
+    <string name="status_connecting">Подключение…</string>
+    <string name="status_disconnecting">Отключение…</string>
+    <string name="active_node_label">Текущий узел</string>
+    <string name="no_nodes_add">Нет узлов (добавьте узел)</string>
+    <string name="modal_add_node_subtitle">Вставьте ссылку конфигурации (vless://, vmess://, ss://, trojan://, hy2://)</string>
+    <string name="btn_add">Добавить</string>
+    <string name="btn_paste">Из буфера</string>
+    <string name="btn_warp">Создать WARP</string>
+    <string name="btn_connect">Подключить</string>
+    <string name="btn_disconnect">Отключить</string>
+    <string name="btn_logs">Логи</string>
+    <string name="btn_clear">Очистить</string>
+    <string name="btn_close">Закрыть</string>
+    <string name="modal_logs_title">Журнал подключения (Логи)</string>
+    <string name="logs_empty">Журнал пуст. Запустите подключение для записи событий.</string>
+    <string name="nav_settings">Настройки</string>
+    <string name="settings_placeholder">Маршрутизация, подписки и раздельное туннелирование появятся в следующей версии.</string>
+    <string name="speed_up">↑ %1$s/с</string>
+    <string name="speed_down">↓ %1$s/с</string>
+    <string name="error_prefix">Ошибка: %1$s</string>
+    <string name="notification_channel">Состояние VPN</string>
+    <string name="notification_connecting">Подключение…</string>
+    <string name="notification_speed">↑ %1$s/с  ↓ %2$s/с</string>
+    <string name="vpn_permission_denied">Разрешение на VPN не выдано</string>
+    <string name="node_link_hint">vless://… / hy2://…</string>
+</resources>
