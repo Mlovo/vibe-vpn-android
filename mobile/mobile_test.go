@@ -233,3 +233,21 @@ func TestListAndSetActiveNode(t *testing.T) {
 	}
 	_ = vless
 }
+
+func TestInitDefaultsToGlobalOnce(t *testing.T) {
+	dir := setup(t)
+	if got := st.LoadSettings().SplitMode; got != "global" {
+		t.Fatalf("fresh Android profile split_mode = %q, want global", got)
+	}
+	s := st.LoadSettings()
+	s.SplitMode = "whitelist"
+	if err := st.SaveSettings(s); err != nil {
+		t.Fatal(err)
+	}
+	if err := Init(dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := st.LoadSettings().SplitMode; got != "whitelist" {
+		t.Fatalf("Init overwrote a saved split_mode: %q", got)
+	}
+}

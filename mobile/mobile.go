@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -35,7 +37,17 @@ func Init(dataDir string) error {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	st = storage.NewStorageWithDir(dataDir)
+	s := storage.NewStorageWithDir(dataDir)
+	// The desktop default "whitelist" sends only picked apps through the tunnel; until the
+	// Android UI can pick apps, a fresh profile tunnels everything.
+	if _, err := os.Stat(filepath.Join(dataDir, "settings.json")); errors.Is(err, os.ErrNotExist) {
+		settings := s.LoadSettings()
+		settings.SplitMode = "global"
+		if err := s.SaveSettings(settings); err != nil {
+			return err
+		}
+	}
+	st = s
 	return nil
 }
 
