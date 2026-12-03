@@ -1,5 +1,6 @@
 package io.github.mlovo.vibevpn.core
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,5 +30,10 @@ class SafeLogTest {
     fun keepsOrdinaryText() {
         val line = "inbound/tun[tun-in]: connection to 1.1.1.1:443 established"
         assertTrue(SafeLog.mask(line) == line)
+    }
+
+    @Test
+    fun stripsAnsiColours() {
+        assertEquals("INFO[0057] router: match", SafeLog.mask("\u001B[36mINFO\u001B[0m[0057] router: match"))
     }
 }

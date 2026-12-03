@@ -10,6 +10,8 @@ object SafeLog {
     private const val TAG = "VibeVPN"
 
     private val patterns = listOf(
+        // sing-box colours its log lines
+        Regex("""\u001B\[[0-9;]*m""") to "",
         // node links and any URL (subscription URLs carry tokens in path/query)
         Regex("""\b([a-zA-Z][a-zA-Z0-9+.-]{1,15})://\S+""") to "$1://***",
         Regex("""\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b""") to "<uuid>",
