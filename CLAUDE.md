@@ -100,6 +100,14 @@ Go + Wails v2 + sing-box. Цель форка: **Android-клиент** с те�
 - Foreground service type: `specialUse` / `systemExempted` для VPN — проверять требования текущего targetSdk.
 - Никаких Google Play Services/Firebase/аналитики — проект должен собираться для F-Droid.
 - Не логировать ключи, UUID, пароли и URL подписок; в UI — режим приватности, как на desktop.
+  Любой вывод в logcat и журнал UI — только через `core/SafeLog` (маскирует ссылки, UUID, ключи, base64).
+- Устройство (фаза 3): `VibeVpnService` (`:vpn`) — PlatformInterface + CommandServerHandler libbox,
+  конфиг только из `Mobile.buildConfig`; command server на unix-сокете `files/box/command.sock`,
+  секрет — `files/command.secret` (создаётся под file lock: SELinux запрещает приложениям hard link).
+  Фаза между процессами — `vpn/VpnState` (файл + package-local broadcast; мёртвый `:vpn` = STOPPED).
+  FGS-тип `systemExempted` (на API 36 принимается для VpnService), фолбэк `specialUse`.
+- Свежий Android-профиль получает `split_mode=global` (`mobile.Init`): desktop-дефолт `whitelist`
+  без выбора приложений не пускает в туннель ничего.
 
 ## Команды
 
@@ -112,10 +120,11 @@ GOOS=android GOARCH=arm64 go build ./pkg/... ./mobile/...
 go install golang.org/x/mobile/cmd/gomobile@latest && gomobile init
 make android-aar            # → android/libs/libvibe.aar (скрипт: scripts/build-aar.sh)
 
-# Android
-cd android && ./gradlew assembleDebug        # debug APK
-cd android && ./gradlew lint testDebugUnitTest
+# Android (нужен ANDROID_HOME=~/Android/Sdk или android/local.properties с sdk.dir; JDK 17–27)
+cd android && ./gradlew assembleDebug lint testDebugUnitTest   # полный гейт
 cd android && ./gradlew installDebug         # на подключённое устройство / эмулятор
+~/Android/Sdk/emulator/emulator -avd vibe36 -no-window -no-snapshot -memory 2048 -cores 2  # API 36 x86_64
+# тестовые узлы: android/local-test-nodes.txt (в .gitignore) — не коммитить и не выводить содержимое
 
 # Desktop (как в upstream, только Windows)
 wails dev / wails build
@@ -137,6 +146,19 @@ git fetch upstream && git merge upstream/main
   линкует libbox в APK → **распространяемый APK должен соответствовать GPLv3** (открытые исходники
   всей сборки). MIT-код совместим с GPLv3. Перед первым релизом — проверить и оформить `android/LICENSE`/NOTICE.
 - Сменить `applicationId` и отображаемое имя, чтобы не путать с оригинальным проектом.
+
+## Известные проблемы (Android)
+
+- AAR ~59 МБ (≈20 МБ сжатого на ABI): libbox безусловно импортирует tailscale, тегами не убрать.
+- compileSdk 36 ограничивает версии AndroidX: Compose BOM 2026.06.01, core-ktx 1.18, lifecycle 2.10,
+  activity 1.13 — новее требуют compileSdk 37 (`checkAarMetadata`).
+- На хосте нет `gopls` и `kotlin-language-server`: LSP-диагностика недоступна, вместо неё — `go vet` и
+  предупреждения компилятора Kotlin (держать на нуле).
+- libbox пишет снапшот конфига с режимом 0666; на Android его спасает umask 077 (файл 0600) — не полагаться на это вне Android.
+- Эмулятор на хосте с 9 ГБ ОЗУ: запускать с `-memory 2048 -cores 2`, не параллельно с тяжёлой сборкой Gradle.
+- Регистрация WARP (`mobile.GenerateWarp`) и рукопожатие WARP могут перестать отвечать после нескольких
+  регистраций подряд с одного IP (наблюдалось в фазе 3) — это внешнее ограничение, не баг клиента.
+- API 29–33 не проверены на устройстве (только API 36): путь `startForeground(TYPE_MANIFEST)` для них.
 
 ## Плагины Claude Code и когда их использовать
 
