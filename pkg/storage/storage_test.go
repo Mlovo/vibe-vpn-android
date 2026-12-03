@@ -73,3 +73,18 @@ func TestStorageFilesOwnerOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestCustomListIDCannotEscapeDataDir(t *testing.T) {
+	root := t.TempDir()
+	s := NewStorageWithDir(filepath.Join(root, "app"))
+	evil := []models.CustomList{{ID: "../../pwned", Domains: []string{"x.com"}}, {ID: "ok", Domains: []string{"y.com"}}}
+	if err := s.SaveCustomLists(evil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "pwned.json")); err == nil {
+		t.Fatal("list ID escaped the data directory")
+	}
+	if _, err := os.Stat(filepath.Join(root, "app", "custom_lists_data", "ok.json")); err != nil {
+		t.Fatalf("valid list cache not written: %v", err)
+	}
+}

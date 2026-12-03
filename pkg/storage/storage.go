@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"vibe-go/pkg/models"
 )
@@ -244,7 +245,10 @@ func (s *Storage) LoadCustomLists() []models.CustomList {
 	dataDir := filepath.Join(s.appDir, "custom_lists_data")
 	for i := range lists {
 		if len(lists[i].Domains) == 0 && len(lists[i].IPs) == 0 {
-			cacheFile := filepath.Join(dataDir, lists[i].ID+".json")
+			cacheFile, ok := listCacheFile(dataDir, lists[i].ID)
+			if !ok {
+				continue
+			}
 			if cBytes, err := os.ReadFile(cacheFile); err == nil {
 				var cached struct {
 					Domains []string `json:"domains"`
@@ -270,13 +274,14 @@ func (s *Storage) SaveCustomLists(lists []models.CustomList) error {
 
 	// Save individual data cache files for each list
 	for _, l := range lists {
-		if len(l.Domains) > 0 || len(l.IPs) > 0 {
+		cacheFile, ok := listCacheFile(dataDir, l.ID)
+		if ok && (len(l.Domains) > 0 || len(l.IPs) > 0) {
 			cached := map[string]interface{}{
 				"domains": l.Domains,
 				"ips":     l.IPs,
 			}
 			cBytes, _ := json.Marshal(cached)
-			_ = atomicWriteFile(filepath.Join(dataDir, l.ID+".json"), cBytes, 0600)
+			_ = atomicWriteFile(cacheFile, cBytes, 0600)
 		}
 	}
 
@@ -285,6 +290,15 @@ func (s *Storage) SaveCustomLists(lists []models.CustomList) error {
 		return err
 	}
 	return atomicWriteFile(s.listsPath, data, 0600)
+}
+
+// listCacheFile maps a list ID to its cache file; IDs come from imported profiles, so anything
+// that is not a plain file name (path separators, "..", drive letters) is rejected.
+func listCacheFile(dataDir, id string) (string, bool) {
+	if id == "" || id == "." || id == ".." || filepath.Base(id) != id || strings.ContainsAny(id, `/\:`) {
+		return "", false
+	}
+	return filepath.Join(dataDir, id+".json"), true
 }
 
 func atomicWriteFile(filename string, data []byte, perm os.FileMode) error {
