@@ -1,7 +1,11 @@
 package storage
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"testing"
+	"vibe-go/pkg/models"
 )
 
 func TestStorageLoad(t *testing.T) {
@@ -47,5 +51,25 @@ func TestStorageSaveLoadWarpDetour(t *testing.T) {
 	reloaded2 := s.LoadSettings()
 	if reloaded2.WarpDetour != !target {
 		t.Fatalf("Expected WarpDetour to revert to %v, got %v", !target, reloaded2.WarpDetour)
+	}
+}
+
+func TestStorageFilesOwnerOnly(t *testing.T) {
+	dir := t.TempDir()
+	s := NewStorageWithDir(dir)
+	if err := s.SaveSettings(s.LoadSettings()); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveNodes([]models.Node{{ID: "n", UUID: "secret"}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"settings.json", "nodes.json", "user_nodes.json"} {
+		st, err := os.Stat(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if runtime.GOOS != "windows" && st.Mode().Perm() != 0600 {
+			t.Errorf("%s mode = %v, want 0600", name, st.Mode().Perm())
+		}
 	}
 }

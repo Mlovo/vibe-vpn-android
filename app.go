@@ -1631,7 +1631,7 @@ func (a *App) ExportProfile() (string, error) {
 		return "", fmt.Errorf("ошибка сериализации: %w", err)
 	}
 
-	if err := os.WriteFile(savePath, data, 0644); err != nil {
+	if err := os.WriteFile(savePath, data, 0600); err != nil {
 		return "", fmt.Errorf("ошибка сохранения файла: %w", err)
 	}
 

@@ -128,7 +128,7 @@ func (s *Storage) SaveSettings(settings models.Settings) error {
 	if err != nil {
 		return err
 	}
-	return atomicWriteFile(s.settingsPath, data, 0644)
+	return atomicWriteFile(s.settingsPath, data, 0600)
 }
 
 func (s *Storage) LoadNodes() []models.Node {
@@ -162,8 +162,8 @@ func (s *Storage) SaveNodes(nodes []models.Node) error {
 	if err != nil {
 		return err
 	}
-	_ = atomicWriteFile(filepath.Join(s.appDir, "user_nodes.json"), data, 0644)
-	return atomicWriteFile(s.nodesPath, data, 0644)
+	_ = atomicWriteFile(filepath.Join(s.appDir, "user_nodes.json"), data, 0600)
+	return atomicWriteFile(s.nodesPath, data, 0600)
 }
 
 func (s *Storage) LoadSubscriptions() []models.Subscription {
@@ -194,7 +194,7 @@ func (s *Storage) SaveSubscriptions(subs []models.Subscription) error {
 	if err != nil {
 		return err
 	}
-	return atomicWriteFile(s.subsPath, data, 0644)
+	return atomicWriteFile(s.subsPath, data, 0600)
 }
 
 func (s *Storage) LoadRules() []models.AppRule {
@@ -226,7 +226,7 @@ func (s *Storage) SaveRules(rules []models.AppRule) error {
 	if err != nil {
 		return err
 	}
-	return atomicWriteFile(s.rulesPath, data, 0644)
+	return atomicWriteFile(s.rulesPath, data, 0600)
 }
 
 func (s *Storage) LoadCustomLists() []models.CustomList {
@@ -276,7 +276,7 @@ func (s *Storage) SaveCustomLists(lists []models.CustomList) error {
 				"ips":     l.IPs,
 			}
 			cBytes, _ := json.Marshal(cached)
-			_ = atomicWriteFile(filepath.Join(dataDir, l.ID+".json"), cBytes, 0644)
+			_ = atomicWriteFile(filepath.Join(dataDir, l.ID+".json"), cBytes, 0600)
 		}
 	}
 
@@ -284,7 +284,7 @@ func (s *Storage) SaveCustomLists(lists []models.CustomList) error {
 	if err != nil {
 		return err
 	}
-	return atomicWriteFile(s.listsPath, data, 0644)
+	return atomicWriteFile(s.listsPath, data, 0600)
 }
 
 func atomicWriteFile(filename string, data []byte, perm os.FileMode) error {

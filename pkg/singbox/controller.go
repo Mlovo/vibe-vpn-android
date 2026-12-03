@@ -72,9 +72,11 @@ func (c *Controller) Start(configBytes []byte) error {
 	// Ensure config directory exists and write config
 	cfgDir := filepath.Dir(c.configPath)
 	_ = os.MkdirAll(cfgDir, 0755)
-	if err := os.WriteFile(c.configPath, configBytes, 0644); err != nil {
+	// config.json holds node keys/UUIDs and the clash secret: owner-only.
+	if err := os.WriteFile(c.configPath, configBytes, 0600); err != nil {
 		return fmt.Errorf("failed to write config: %w", err)
 	}
+	_ = os.Chmod(c.configPath, 0600) // WriteFile keeps the mode of an existing file
 
 	// Verify sing-box binary exists
 	c.corePath = c.resolveCorePath()
@@ -84,7 +86,7 @@ func (c *Controller) Start(configBytes []byte) error {
 
 	coreDir := filepath.Dir(c.corePath)
 	logPath := filepath.Join(cfgDir, "core.log")
-	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0666)
+	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
 	if err != nil {
 		logFile = nil
 	}
