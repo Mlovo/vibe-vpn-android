@@ -43,3 +43,7 @@ desktop.ini
 data/
 user_nodes.json
 settings.json
+
+# Android: AAR is built by scripts/build-aar.sh (make android-aar)
+android/libs/*.aar
+android/libs/*.jar
