@@ -15,6 +15,9 @@ import (
 	"vibe-go/pkg/models"
 )
 
+// MaxSubscriptionSize caps the downloaded subscription body; real ones are kilobytes.
+const MaxSubscriptionSize = 10 << 20
+
 type FetchResult struct {
 	Nodes       []models.Node
 	Upload      int64
@@ -90,6 +93,9 @@ func FetchAndParse(subURL string, subID string, subName string, userAgent string
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode/100 != 2 {
+		return nil, fmt.Errorf("subscription server returned HTTP %d", resp.StatusCode)
+	}
 
 	userinfoHdr := resp.Header.Get("Subscription-Userinfo")
 	if userinfoHdr == "" {
@@ -98,9 +104,12 @@ func FetchAndParse(subURL string, subID string, subName string, userAgent string
 	hasUserInfo := strings.TrimSpace(userinfoHdr) != ""
 	u, d, tot, exp := ParseUserInfo(userinfoHdr)
 
-	bodyBytes, err := io.ReadAll(resp.Body)
+	bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, MaxSubscriptionSize+1))
 	if err != nil {
 		return nil, err
+	}
+	if len(bodyBytes) > MaxSubscriptionSize {
+		return nil, fmt.Errorf("subscription is larger than %d MB", MaxSubscriptionSize>>20)
 	}
 
 	content := string(bodyBytes)

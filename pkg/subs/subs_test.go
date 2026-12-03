@@ -1,6 +1,10 @@
 package subs
 
 import (
+	"bytes"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -57,5 +61,30 @@ func TestParseTrojanVMessSS(t *testing.T) {
 	n2 := ParseNodeLink("vless://00000000-0000-0000-0000-000000000000@1.1.1.1:443?security=reality#Name2")
 	if n1 == nil || n2 == nil || n1.ID != n2.ID {
 		t.Fatalf("Expected stable ID across rename, got %v vs %v", n1, n2)
+	}
+}
+
+func TestFetchAndParseRejectsHTTPError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "vless://00000000-0000-0000-0000-000000000000@1.1.1.1:443#fake", http.StatusForbidden)
+	}))
+	defer srv.Close()
+	if _, err := FetchAndParse(srv.URL, "s", "s", "", ""); err == nil || !strings.Contains(err.Error(), "403") {
+		t.Fatalf("want HTTP 403 error, got %v", err)
+	}
+}
+
+func TestFetchAndParseRejectsOversizedBody(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		chunk := bytes.Repeat([]byte("#"), 1<<20)
+		for i := 0; i <= MaxSubscriptionSize>>20; i++ {
+			if _, err := w.Write(chunk); err != nil {
+				return
+			}
+		}
+	}))
+	defer srv.Close()
+	if _, err := FetchAndParse(srv.URL, "s", "s", "", ""); err == nil || !strings.Contains(err.Error(), "larger than") {
+		t.Fatalf("want size limit error, got %v", err)
 	}
 }
