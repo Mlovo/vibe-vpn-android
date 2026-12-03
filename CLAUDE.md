@@ -79,9 +79,10 @@ Go + Wails v2 + sing-box. Цель форка: **Android-клиент** с те�
 - `pkg/models`, `pkg/subs`, `pkg/warp`, `pkg/singbox/config.go`, `pkg/storage`, `pkg/pinger`
   обязаны собираться под `GOOS=android` и `GOOS=linux`. Windows-специфику — только в файлах
   `*_windows.go` или под `//go:build windows`.
-- **Известная проблема**: `pkg/singbox/controller.go` использует `syscall.SysProcAttr{CreationFlags, HideWindow}`
-  без build-тега, из-за чего на Linux не собираются `singbox`, `storage`, `warp`, `procmon`.
-  Первая задача — вынести в `controller_windows.go`.
+- **Windows-only код** — только в `*_windows.go` (фаза 1 закрыта): `procmon` целиком, запуск
+  `sing-box.exe`/`taskkill` (`singbox/controller_windows.go`), `NewController()`/`NewStorage()` с `%APPDATA%\VPN`,
+  HWID из реестра. Портируемые конструкторы: `singbox.NewControllerWithDir`, `storage.NewStorageWithDir`.
+  Платформа конфига: `ConfigBuilder.SetPlatform(singbox.PlatformAndroid)`.
 - Пути не хардкодить (`os.Getenv("APPDATA")`) — принимать каталог параметром (`NewStorageWithDir` уже есть).
 - **Безопасность clash_api**: на Android любое приложение может стучаться на `127.0.0.1:9090`.
   Константа `ClashSecret` захардкожена в `config.go` — для Android генерировать случайный секрет
