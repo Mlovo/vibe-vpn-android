@@ -1,6 +1,8 @@
 package singbox
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"net"
 	"net/url"
@@ -8,7 +10,11 @@ import (
 	"vibe-go/pkg/models"
 )
 
-const ClashSecret = "vibe_internal_clash_secret_9090"
+// Platform values for ConfigBuilder.SetPlatform; the empty value means PlatformWindows.
+const (
+	PlatformWindows = "windows"
+	PlatformAndroid = "android"
+)
 
 var bypassRUDomains = []string{
 	".ru", ".su", ".xn--p1ai", ".рф",
@@ -48,6 +54,7 @@ var appDomains = map[string][]string{
 
 type ConfigBuilder struct {
 	warpNode *models.Node
+	platform string
 }
 
 func NewConfigBuilder() *ConfigBuilder {
@@ -56,6 +63,20 @@ func NewConfigBuilder() *ConfigBuilder {
 
 func (b *ConfigBuilder) SetWarpNode(wn *models.Node) {
 	b.warpNode = wn
+}
+
+// SetPlatform switches platform-specific parts of the config. On PlatformAndroid
+// AppRule.Name is an Android package name, the TUN fd comes from VpnService (no
+// interface_name) and there is no process lookup.
+func (b *ConfigBuilder) SetPlatform(platform string) {
+	b.platform = platform
+}
+
+// newClashSecret returns a per-config clash_api secret: any local app can reach 127.0.0.1:9090.
+func newClashSecret() string {
+	buf := make([]byte, 16)
+	_, _ = rand.Read(buf) // never fails since Go 1.24
+	return hex.EncodeToString(buf)
 }
 
 func (b *ConfigBuilder) GenerateConfig(
@@ -503,18 +524,30 @@ func (b *ConfigBuilder) GenerateConfig(
 		processNames = append(processNames, name)
 	}
 
+	isAndroid := b.platform == PlatformAndroid
+	appMatch := map[string]interface{}{}
+	if isAndroid {
+		if len(rawNames) > 0 {
+			appMatch["package_name"] = rawNames
+		}
+	} else {
+		if len(processNames) > 0 {
+			appMatch["process_name"] = processNames
+		}
+		if len(processPaths) > 0 {
+			appMatch["process_path"] = processPaths
+		}
+	}
+
 	switch mode {
 	case "whitelist":
-		if len(processNames) > 0 || len(processPaths) > 0 {
+		if len(appMatch) > 0 {
 			entry := map[string]interface{}{
 				"action":   "route",
 				"outbound": targetOutbound,
 			}
-			if len(processNames) > 0 {
-				entry["process_name"] = processNames
-			}
-			if len(processPaths) > 0 {
-				entry["process_path"] = processPaths
+			for k, v := range appMatch {
+				entry[k] = v
 			}
 			routeRules = append(routeRules, entry)
 		}
@@ -535,16 +568,13 @@ func (b *ConfigBuilder) GenerateConfig(
 		})
 
 	case "blacklist":
-		if len(processNames) > 0 || len(processPaths) > 0 {
+		if len(appMatch) > 0 {
 			entry := map[string]interface{}{
 				"action":   "route",
 				"outbound": "direct",
 			}
-			if len(processNames) > 0 {
-				entry["process_name"] = processNames
-			}
-			if len(processPaths) > 0 {
-				entry["process_path"] = processPaths
+			for k, v := range appMatch {
+				entry[k] = v
 			}
 			routeRules = append(routeRules, entry)
 		}
@@ -693,6 +723,29 @@ func (b *ConfigBuilder) GenerateConfig(
 		finalRoute = "block"
 	}
 
+	tunInbound := map[string]interface{}{
+		"type":                     "tun",
+		"tag":                      "tun-in",
+		"interface_name":           "vpn-tun",
+		"address":                  []string{"172.19.0.1/30", "fdfe:dcba:9876::1/126"},
+		"mtu":                      tunMTU,
+		"auto_route":               true,
+		"strict_route":             settings.StrictRoute || settings.KillSwitch,
+		"endpoint_independent_nat": true,
+		"stack":                    "mixed",
+	}
+	routeSection := map[string]interface{}{
+		"default_domain_resolver": "direct-dns",
+		"rules":                   routeRules,
+		"auto_detect_interface":   true,
+		"find_process":            true, // without process rules sing-box skips the lookup and the traffic page shows only the TUN IP
+		"final":                   finalRoute,
+	}
+	if isAndroid {
+		delete(tunInbound, "interface_name")
+		delete(routeSection, "find_process")
+	}
+
 	config := map[string]interface{}{
 		"log": map[string]interface{}{
 			"level":     "info",
@@ -704,32 +757,14 @@ func (b *ConfigBuilder) GenerateConfig(
 			"final":    finalDNS,
 			"strategy": "prefer_ipv4",
 		},
-		"inbounds": []map[string]interface{}{
-			{
-				"type":                     "tun",
-				"tag":                      "tun-in",
-				"interface_name":           "vpn-tun",
-				"address":                  []string{"172.19.0.1/30", "fdfe:dcba:9876::1/126"},
-				"mtu":                      tunMTU,
-				"auto_route":               true,
-				"strict_route":             settings.StrictRoute || settings.KillSwitch,
-				"endpoint_independent_nat": true,
-				"stack":                    "mixed",
-			},
-		},
+		"inbounds":  []map[string]interface{}{tunInbound},
 		"outbounds": outbounds,
-		"route": map[string]interface{}{
-			"default_domain_resolver": "direct-dns",
-			"rules":                   routeRules,
-			"auto_detect_interface":   true,
-			"find_process":            true, // without process rules sing-box skips the lookup and the traffic page shows only the TUN IP
-			"final":                   finalRoute,
-		},
+		"route":     routeSection,
 		"experimental": map[string]interface{}{
 			"clash_api": map[string]interface{}{
 				"external_controller": "127.0.0.1:9090",
 				"external_ui":         "",
-				"secret":              ClashSecret,
+				"secret":              newClashSecret(),
 				"default_mode":        "rule",
 			},
 		},

@@ -20,6 +20,7 @@ import (
 type Controller struct {
 	mu          sync.Mutex
 	appDir      string
+	clashSecret string
 	corePath    string
 	configPath  string
 	cmd         *exec.Cmd
@@ -123,6 +124,7 @@ func (c *Controller) Start(configBytes []byte) error {
 
 	c.cmd = cmd
 	c.logFile = logFile
+	c.clashSecret = clashSecretFrom(configBytes)
 	c.isRunning = true
 	c.status = "Подключено"
 
@@ -149,7 +151,7 @@ func (c *Controller) Start(configBytes []byte) error {
 	}()
 
 	c.stopTraffic = make(chan struct{})
-	go c.pollTraffic(c.stopTraffic)
+	go c.pollTraffic(c.stopTraffic, c.clashSecret)
 
 	return nil
 }
@@ -207,7 +209,20 @@ func (c *Controller) GetStatus() (bool, string, int64, int64, int64, int64) {
 	return c.isRunning, c.status, c.downSpeed, c.upSpeed, c.totalDown, c.totalUp
 }
 
-func (c *Controller) pollTraffic(stop chan struct{}) {
+// clashSecretFrom reads the clash_api secret that GenerateConfig put into the config.
+func clashSecretFrom(configBytes []byte) string {
+	var cfg struct {
+		Experimental struct {
+			ClashAPI struct {
+				Secret string `json:"secret"`
+			} `json:"clash_api"`
+		} `json:"experimental"`
+	}
+	_ = json.Unmarshal(configBytes, &cfg)
+	return cfg.Experimental.ClashAPI.Secret
+}
+
+func (c *Controller) pollTraffic(stop chan struct{}, secret string) {
 	client := c.httpClient
 	if client == nil {
 		client = &http.Client{Timeout: 3 * time.Second}
@@ -224,7 +239,7 @@ func (c *Controller) pollTraffic(stop chan struct{}) {
 			if err != nil {
 				continue
 			}
-			req.Header.Set("Authorization", "Bearer "+ClashSecret)
+			req.Header.Set("Authorization", "Bearer "+secret)
 			resp, err := client.Do(req)
 			if err != nil {
 				continue
@@ -272,7 +287,10 @@ func (c *Controller) GetConnections() ([]models.ConnectionGroup, error) {
 	if err != nil {
 		return []models.ConnectionGroup{}, err
 	}
-	req.Header.Set("Authorization", "Bearer "+ClashSecret)
+	c.mu.Lock()
+	secret := c.clashSecret
+	c.mu.Unlock()
+	req.Header.Set("Authorization", "Bearer "+secret)
 	resp, err := client.Do(req)
 	if err != nil {
 		return []models.ConnectionGroup{}, err
